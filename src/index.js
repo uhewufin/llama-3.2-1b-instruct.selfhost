@@ -94,20 +94,38 @@ ${rules ? "\nExtra rules (always follow):\n" + rules : ""}`;
 
     try {
       const first = await env.AI.run(MODEL, { messages, tools: TOOLS, max_tokens: 200, temperature: 0.6 });
-      const calls = first.tool_calls || first.choices?.[0]?.message?.tool_calls;
-      const actions = toActions(calls, players);
+      let calls = first.tool_calls || first.choices?.[0]?.message?.tool_calls;
       let answer = first.response || first.choices?.[0]?.message?.content || "";
 
+      // The model sometimes writes JSON as its reply, which arrives as an object
+      if (typeof answer !== "string" || answer.trim().startsWith("{")) {
+        let data = answer;
+        if (typeof data === "string") {
+          try { data = JSON.parse(data); } catch { data = null; }
+        }
+        if (data) {
+          if (!calls?.length && data.name) {
+            calls = [{ name: data.name, arguments: data.parameters ?? data.arguments }];
+          }
+          answer = "";
+        }
+      }
+      const actions = toActions(calls, players);
+
       // Tool calls usually come with no text, so ask again for the spoken line
-      if (calls?.length && !answer) {
-        const note = actions.length
-          ? `You are now doing: ${actions.map(a => `${a.name} ${a.argument}`).join("; ")}.`
-          : "That action could not be done.";
+      if (!answer) {
+        let note = "";
+        if (actions.length) {
+          note = `You are now doing: ${actions.map(a => `${a.name} ${a.argument}`).join("; ")}.`;
+        } else if (calls?.length) {
+          note = "That action could not be done.";
+        }
         const second = await env.AI.run(MODEL, {
-          messages: [...messages, { role: "system", content: note + " Reply to the player in one short sentence." }],
+          messages: [...messages, { role: "system", content: note + " Reply to the player in one short sentence of plain text." }],
           max_tokens: 80
         });
-        answer = second.response || second.choices?.[0]?.message?.content || "";
+        const reply = second.response || second.choices?.[0]?.message?.content;
+        answer = typeof reply === "string" ? reply : "";
       }
 
       answer = String(answer).replace(/\*[^*]*\*/g, "").trim();
