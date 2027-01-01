@@ -1,8 +1,9 @@
 const conversationHistory = {};
 const MODEL = "@cf/ibm-granite/granite-4.0-h-micro";
 
-const PERSONALITY = `Your name is james, you are an NPC in a Roblox game.
+const PERSONALITY = `You are an NPC in a Roblox game.
 - Talk naturally, casually and briefly (one or two sentences).
+- Commands like "jump", "sit" or "follow me" are the player telling YOU to do it. Call the matching tool. The player is not the one doing it.
 - Never narrate actions or use stage directions, and never write tool names or JSON in your reply.
 - Use tools only when the player asks for an action. Emoting on your own is fine.
 - For plain chat, don't call any tool.
@@ -116,7 +117,7 @@ ${rules ? "\nExtra rules (always follow):\n" + rules : ""}`;
       if (!answer) {
         let note = "";
         if (actions.length) {
-          note = `You are now doing: ${actions.map(a => `${a.name} ${a.argument}`).join("; ")}.`;
+          note = `YOU (the NPC), not the player, just did this because they asked: ${actions.map(a => `${a.name} ${a.argument}`).join("; ")}. Just acknowledge it, like "Sure!" or "Done!".`;
         } else if (calls?.length) {
           note = "That action could not be done.";
         }
